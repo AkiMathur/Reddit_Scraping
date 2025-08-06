@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reddit Sentiment Analysis</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .input-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+
+        input[type="url"], input[type="number"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        input[type="url"]:focus, input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 20px;
+            align-items: end;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        button {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading::after {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-left: 10px;
+            border: 2px solid #667eea;
+            border-radius: 50%;
+            border-top-color: transparent;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .results {
+            display: none;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            color: #666;
+            font-weight: 600;
+        }
+
+        .positive { color: #4CAF50; }
+        .negative { color: #f44336; }
+        .neutral { color: #ff9800; }
+        .total { color: #2196F3; }
+
+        .charts-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .chart-container canvas {
+            max-width: 100% !important;
+            max-height: 300px !important;
+            width: 100% !important;
+            height: 300px !important;
+        }
+
+        .chart-title {
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .comments-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .section-title {
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            color: #333;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .comment-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+        }
+
+        .comment-text {
+            margin-bottom: 10px;
+            line-height: 1.6;
+        }
+
+        .comment-sentiment {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9em;
+        }
+
+        .sentiment-label {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8em;
+        }
+
+        .sentiment-positive {
+            background: #e8f5e8;
+            color: #4CAF50;
+        }
+
+        .sentiment-negative {
+            background: #ffebee;
+            color: #f44336;
+        }
+
+        .sentiment-neutral {
+            background: #fff3e0;
+            color: #ff9800;
+        }
+
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #f44336;
+        }
+
+        .info-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .example-urls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .example-url {
+            background: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.9em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid #e1e5e9;
+        }
+
+        .example-url:hover {
+            background: #e9ecef;
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 768px) {
+            .form-row {
+                flex-direction: column;
+            }
+            .charts-section {
+                grid-template-columns: 1fr;
+            }
+            .container {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Reddit Sentiment Analysis</h1>
+        
+        <div class="info-section">
+            <h3>How to Use:</h3>
+            <p>Enter any Reddit post URL to analyze the sentiment of its comments. The system will process up to your specified limit of comments and show you:</p>
+            <ul style="margin: 10px 0 10px 20px;">
+                <li>Sentiment distribution (Positive, Negative, Neutral)</li>
+                <li>Most frequently used words</li>
+                <li>Sample comments with their sentiment scores</li>
+            </ul>
+            
+            <h4 style="margin-top: 20px;">Example URLs (click to try):</h4>
+            <div class="example-urls">
+                <div class="example-url" onclick="fillUrl('https://www.reddit.com/r/technology/comments/hot/')">
+                    Technology Discussion
+                </div>
+                <div class="example-url" onclick="fillUrl('https://www.reddit.com/r/movies/comments/popular/')">
+                    Movie Reviews
+                </div>
+                <div class="example-url" onclick="fillUrl('https://www.reddit.com/r/gaming/comments/trending/')">
+                    Gaming Discussion
+                </div>
+            </div>
+        </div>
+
+        <div class="input-section">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="reddit-url">Reddit Post URL:</label>
+                    <input type="url" id="reddit-url" placeholder="https://www.reddit.com/r/example/comments/..." />
+                </div>
+                <div class="form-group">
+                    <label for="comment-limit">Comment Limit:</label>
+                    <input type="number" id="comment-limit" min="10" max="500" value="50" />
+                </div>
+                <div class="form-group">
+                    <button onclick="analyzeRedditPost()">Analyze Sentiment</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">
+            Analyzing Reddit comments...
+        </div>
+
+        <div class="error" id="error" style="display: none;"></div>
+
+        <div class="results" id="results">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number total" id="total-comments">0</div>
+                    <div class="stat-label">Total Comments</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number positive" id="positive-count">0</div>
+                    <div class="stat-label">Positive</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number negative" id="negative-count">0</div>
+                    <div class="stat-label">Negative</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number neutral" id="neutral-count">0</div>
+                    <div class="stat-label">Neutral</div>
+                </div>
+            </div>
+
+            <div class="charts-section">
+                <div class="chart-container">
+                    <div class="chart-title">Sentiment Distribution</div>
+                    <div style="position: relative; height: 300px; width: 100%;">
+                        <canvas id="sentiment-chart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <div class="chart-title">Top Words</div>
+                    <div style="position: relative; height: 300px; width: 100%;">
+                        <canvas id="word-frequency-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="comments-section">
+                <h3 class="section-title">Sample Comments Analysis</h3>
+                <div id="sample-comments"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = window.location.origin;
+
+        function fillUrl(url) {
+            document.getElementById('reddit-url').value = url;
+        }
+
+        async function analyzeRedditPost() {
+            const url = document.getElementById('reddit-url').value;
+            const limit = parseInt(document.getElementById('comment-limit').value);
+
+            if (!url) {
+                showError('Please enter a Reddit URL');
+                return;
+            }
+
+            if (!url.includes('reddit.com')) {
+                showError('Please enter a valid Reddit URL');
+                return;
+            }
+
+            hideError();
+            showLoading();
+            hideResults();
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/analyze`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ url, limit })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to analyze Reddit post');
+                }
+
+                displayResults(data);
+
+            } catch (error) {
+                showError(`Error: ${error.message}`);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayResults(data) {
+            document.getElementById('total-comments').textContent = data.total_comments;
+            document.getElementById('positive-count').textContent = data.sentiment_distribution.positive;
+            document.getElementById('negative-count').textContent = data.sentiment_distribution.negative;
+            document.getElementById('neutral-count').textContent = data.sentiment_distribution.neutral;
+
+            createSentimentChart(data.sentiment_distribution);
+            createWordFrequencyChart(data.word_frequency);
+            displaySampleComments(data.sentiment_results.slice(0, 10));
+
+            showResults();
+        }
+
+        function createSentimentChart(sentimentData) {
+            const canvas = document.getElementById('sentiment-chart');
+            const ctx = canvas.getContext('2d');
+            
+            // Properly destroy existing chart and reset canvas
+            if (window.sentimentChart) {
+                window.sentimentChart.destroy();
+                window.sentimentChart = null;
+            }
+            
+            // Reset canvas size
+            canvas.style.width = '';
+            canvas.style.height = '';
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            window.sentimentChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Positive', 'Negative', 'Neutral'],
+                    datasets: [{
+                        data: [sentimentData.positive, sentimentData.negative, sentimentData.neutral],
+                        backgroundColor: ['#4CAF50', '#f44336', '#ff9800'],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                padding: 20,
+                                usePointStyle: true
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createWordFrequencyChart(wordData) {
+            const canvas = document.getElementById('word-frequency-chart');
+            const ctx = canvas.getContext('2d');
+            
+            // Properly destroy existing chart and reset canvas
+            if (window.wordChart) {
+                window.wordChart.destroy();
+                window.wordChart = null;
+            }
+            
+            // Reset canvas size
+            canvas.style.width = '';
+            canvas.style.height = '';
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            const words = Object.keys(wordData).slice(0, 10);
+            const frequencies = Object.values(wordData).slice(0, 10);
+
+            window.wordChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: words,
+                    datasets: [{
+                        label: 'Frequency',
+                        data: frequencies,
+                        backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                        borderColor: 'rgba(102, 126, 234, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                stepSize: 1
+                            }
+                        },
+                        x: {
+                            ticks: {
+                                maxRotation: 45
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function displaySampleComments(comments) {
+            const container = document.getElementById('sample-comments');
+            container.innerHTML = '';
+
+            if (comments.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #666;">No comments to display</p>';
+                return;
+            }
+
+            comments.forEach((comment, index) => {
+                const commentDiv = document.createElement('div');
+                commentDiv.className = 'comment-item';
+                
+                const sentimentClass = `sentiment-${comment.label}`;
+                
+                commentDiv.innerHTML = `
+                    <div class="comment-text">${comment.text}</div>
+                    <div class="comment-sentiment">
+                        <span>Compound Score: ${comment.compound.toFixed(3)} | Pos: ${comment.pos.toFixed(2)} | Neg: ${comment.neg.toFixed(2)} | Neu: ${comment.neu.toFixed(2)}</span>
+                        <span class="sentiment-label ${sentimentClass}">${comment.label}</span>
+                    </div>
+                `;
+                
+                container.appendChild(commentDiv);
+            });
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function showResults() {
+            document.getElementById('results').style.display = 'block';
+        }
+
+        function hideResults() {
+            document.getElementById('results').style.display = 'none';
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+
+        // Allow Enter key to trigger analysis
+        document.getElementById('reddit-url').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                analyzeRedditPost();
+            }
+        });
+
+        // Auto-focus on URL input
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('reddit-url').focus();
+        });
+    </script>
+</body>
+</html>
